@@ -1,8 +1,35 @@
-# 1sell connector registry
+# 1sell Registry
 
-This local v1 catalog describes integration profiles. `registry.json` contains one
-profile for each stable connector ID. Its schema and validator run without Core,
-GitSell, the storefront, or network access once `jsonschema` is installed.
+English · [Русский](README.ru.md) · [MIT](LICENSE) · [License scope](NOTICE.md)
+
+Review connector profiles and storefront designs before integrating them with
+1sell. Both catalogs use JSON and support offline validation. This repository
+publishes metadata and tools. Deployment and access remain under the control
+of each installation's operator.
+
+| Catalog | Contents | Validation |
+| --- | --- | --- |
+| Connectors | Seven preview profiles, compatible API ranges and permissions | `python validate.py` |
+| [Storefronts](https://github.com/msrv-1sell/1sell-registry/blob/main/STOREFRONTS.md) | Four cards, example presets and independent author instructions | `python validate_storefronts.py` |
+
+## Quick start
+
+From a fresh clone, use Python 3.11 and Bash. The full test suite also needs
+GNU tar and gzip. The first dependency
+installation needs a package index. The checks run locally without accounts,
+credentials, a running Core instance or calls to providers.
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python validate.py
+python validate_storefronts.py
+python -m unittest discover -s tests
+```
+
+The two source kits are separate. The following instructions cover connectors.
+For storefronts use the guide linked above.
 
 ## Assemble and verify a local snapshot
 
@@ -23,9 +50,11 @@ python -m venv "$OUT/registry-test"
 (cd "$OUT/registry" && "$OUT/registry-test/bin/python" -m unittest discover -s tests -v)
 ```
 
-Use the same epoch for repeated archives. The snapshot is suitable for local
-validation. Confirm the registry's own license before public distribution.
-The license entries in the catalog apply to the listed connectors.
+Use a new archive path each time and the same epoch for reproducible builds.
+Keep `LICENSE` and `NOTICE.md` in both kits. Catalog license fields describe
+individual products, whose own terms apply separately.
+
+## Reading a connector profile
 
 Each card's `version` identifies the revision of the integration profile.
 The connector package or extension has its own release version. A card
@@ -37,8 +66,8 @@ neither installs the package nor enables an integration.
 seller application's parser and any other strict readers to support `pending`
 before importing a snapshot containing it. Older readers reject the new value.
 
-`compatibility.core` is a range of Core
-HTTP API versions, with 0.1.37 as the current baseline. `connector_api` is
+`compatibility.core` is a range of Core HTTP API versions, with 0.1.37 as
+the minimum for the original profiles. `connector_api` is
 version 1. `name.en` is required. Consumers use the requested translation when
 present and fall back to `en`. `preview` marks entries pending separate release and
 acceptance. The ISO 3166-1 alpha-2 and ISO 639-1 code lists are embedded in the
@@ -63,7 +92,9 @@ GitSell as their licensing provider.
 
 ## Add an independent connector
 
-Use the open SDK and template to build a worker with its own Core channel
+Use the [SDK](https://github.com/msrv-1sell/1sell-connector-sdk) and
+[template](https://github.com/msrv-1sell/1sell-connector-template)
+to build a worker with its own Core channel
 identifier. Copy the `connector.example` card into your local snapshot under
 a new stable ID. Keep `name.en` and add other translations as needed. Set
 country and language codes for the region you support, describe only
@@ -76,18 +107,3 @@ Run `python validate.py /path/to/your/registry.json` against your local
 snapshot. Core credentials and any grants for reading the new channel are
 configured by the operator for the selected shop. Keep those values out of
 the snapshot.
-
-## Подключение самостоятельно написанного коннектора
-
-1. Возьмите `connector.example` как пример карточки. Выберите свой стабильный
-   `connector.<id>`, укажите издателя, фактические возможности и права.
-   Удалите ссылку на шаблон или укажите проверенный публичный репозиторий
-   своего коннектора. При неподтверждённой лицензии задайте `license.type`
-   равным `pending`, оставьте `preview` и исключите `license.provider` и `repository`.
-2. Запустите `python validate.py /path/to/registry.json`. Для новой карточки
-   используйте `preview` до отдельной приёмки.
-3. Подключите воркер на SDK к Core. Оператор выдаёт ключ очереди для одного
-   магазина и канала. Если обработчик записывает данные, ему нужен отдельный
-   ключ интеграции этого магазина. Синтетический шаблон работает без GitSell.
-4. Запускайте проверку на локальных данных. Передавайте ключи через окружение
-   воркера. В карточке и в примерах ключи отсутствуют.
