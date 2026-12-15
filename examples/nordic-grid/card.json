@@ -1,0 +1,17 @@
+{
+  "id": "nordic-grid",
+  "version": "1.0.0",
+  "publisher": "Nordic Grid Demo",
+  "name": {"ru": "Северная сетка", "en": "Nordic Grid"},
+  "description": {
+    "ru": "Светлая витрина с бирюзовым акцентом для небольших магазинов.",
+    "en": "A light storefront with a teal accent for small shops."
+  },
+  "countries": ["FI", "SE"],
+  "languages": ["fi", "sv", "en"],
+  "license": "MIT",
+  "kind": "template",
+  "distribution": "community",
+  "compatibility": "appearance-v1",
+  "preset": {"theme": "soft", "accent": "#0F766E", "layout": "standard"}
+}

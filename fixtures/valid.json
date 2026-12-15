@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "connectors": [
+    {
+      "id": "connector.example",
+      "publisher": "Example publisher",
+      "version": "1.2.3-beta.1+fixture",
+      "name": {
+        "en": "External author example"
+      },
+      "category": "erp",
+      "countries": [],
+      "languages": [
+        "en",
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "orders.import"
+      ],
+      "permissions": [
+        "connector:example",
+        "readwrite"
+      ],
+      "runtime": "external",
+      "scope": "tenant",
+      "license": {
+        "type": "open-source"
+      },
+      "status": "available",
+      "repository": "https://example.org/connectors/example"
+    }
+  ]
+}

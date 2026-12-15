@@ -1,0 +1,27 @@
+{
+  "id": "atelier-paper",
+  "version": "1.0.0",
+  "publisher": "Atelier Demo",
+  "name": {
+    "ru": "Бумажное ателье",
+    "en": "Atelier Paper"
+  },
+  "description": {
+    "ru": "Мягкая тема с терракотовым акцентом и журнальной компоновкой каталога.",
+    "en": "A soft theme with a terracotta accent and an editorial catalog layout."
+  },
+  "countries": [],
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "license": "MIT",
+  "kind": "template",
+  "distribution": "community",
+  "compatibility": "appearance-v1",
+  "preset": {
+    "theme": "soft",
+    "accent": "#9A3412",
+    "layout": "editorial"
+  }
+}

@@ -1,0 +1,32 @@
+name: Registry CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install schema validator
+        run: python -m pip install -r requirements.txt
+      - name: Check connector catalog
+        run: |
+          python validate.py
+          python validate.py fixtures/valid.json
+          python -m unittest discover -s tests -p test_registry.py -v
+      - name: Check storefront catalog and example cards
+        run: |
+          python validate_storefronts.py
+          python validate_storefronts.py --card examples/atelier-paper/card.json
+          python validate_storefronts.py --card examples/nordic-grid/card.json
+          python -m unittest discover -s tests -p test_storefronts.py -v

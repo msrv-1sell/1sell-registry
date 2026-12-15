@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "connectors": [
+    {
+      "id": "connector.ozon",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "Ozon",
+        "ru": "Ozon"
+      },
+      "category": "marketplace",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "orders.import",
+        "orders.status.sync"
+      ],
+      "permissions": [
+        "readwrite",
+        "connector:ozon",
+        "connector:ozon-sandbox"
+      ],
+      "runtime": "external",
+      "scope": "tenant",
+      "license": {
+        "type": "commercial",
+        "provider": "gitsell"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.wildberries",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "Wildberries",
+        "ru": "Wildberries"
+      },
+      "category": "marketplace",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "orders.import",
+        "orders.status.sync"
+      ],
+      "permissions": [
+        "readwrite",
+        "connector:wildberries",
+        "connector:wildberries-sandbox"
+      ],
+      "runtime": "external",
+      "scope": "tenant",
+      "license": {
+        "type": "commercial",
+        "provider": "gitsell"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.yandex-market",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "Yandex Market",
+        "ru": "Яндекс Маркет"
+      },
+      "category": "marketplace",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "orders.import",
+        "orders.status.sync"
+      ],
+      "permissions": [
+        "readwrite",
+        "connector:yandex-market",
+        "connector:yandex-market-test"
+      ],
+      "runtime": "external",
+      "scope": "tenant",
+      "license": {
+        "type": "commercial",
+        "provider": "gitsell"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.1c",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "1C",
+        "ru": "1С"
+      },
+      "category": "erp",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "catalog.export",
+        "stocks.export",
+        "prices.export"
+      ],
+      "permissions": [
+        "write"
+      ],
+      "runtime": "1c",
+      "scope": "tenant",
+      "license": {
+        "type": "open-source"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.example",
+      "publisher": "Example publisher",
+      "version": "0.1.0",
+      "name": {
+        "en": "Example order connector",
+        "ru": "Пример коннектора заказов"
+      },
+      "category": "erp",
+      "countries": [],
+      "languages": [
+        "en",
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.37 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "orders.import"
+      ],
+      "permissions": [
+        "connector:example",
+        "readwrite"
+      ],
+      "runtime": "external",
+      "scope": "tenant",
+      "license": {
+        "type": "open-source"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.yookassa",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "YooKassa",
+        "ru": "ЮKassa"
+      },
+      "category": "payments",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.39 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "payments.create",
+        "payments.refund",
+        "payments.cancel"
+      ],
+      "permissions": [],
+      "runtime": "core",
+      "scope": "tenant",
+      "license": {
+        "type": "open-source"
+      },
+      "status": "preview"
+    },
+    {
+      "id": "connector.cdek",
+      "publisher": "1sell",
+      "version": "0.1.0",
+      "name": {
+        "en": "CDEK",
+        "ru": "СДЭК"
+      },
+      "category": "shipping",
+      "countries": [
+        "RU"
+      ],
+      "languages": [
+        "ru"
+      ],
+      "compatibility": {
+        "core": ">=0.1.39 <0.2.0",
+        "connector_api": "1"
+      },
+      "capabilities": [
+        "shipping.quote",
+        "shipping.pickup-points"
+      ],
+      "permissions": [],
+      "runtime": "core",
+      "scope": "tenant",
+      "license": {
+        "type": "open-source"
+      },
+      "status": "preview"
+    }
+  ]
+}
