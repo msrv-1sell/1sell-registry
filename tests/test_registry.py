@@ -17,6 +17,28 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual({name for name, card in by_id.items() if card["license"]["type"] == "commercial"},
                          {"connector.ozon", "connector.wildberries", "connector.yandex-market"})
         self.assertTrue(all(card["status"] == "preview" for card in by_id.values()))
+        self.assertEqual(by_id["connector.1c"]["license"], {"type": "pending"})
+        self.assertEqual(
+            {name: card["repository"] for name, card in by_id.items() if "repository" in card},
+            {f"connector.{name}": f"https://github.com/msrv-1sell/1sell-connector-{slug}"
+             for name, slug in (("example", "template"), ("cdek", "cdek"), ("yookassa", "yookassa"))},
+        )
+
+    def test_pending_requires_preview_without_repository_or_provider(self):
+        card = self.document["connectors"][0]
+        repository = card.pop("repository")
+        card.update(license={"type": "pending"}, status="preview")
+        self.assertEqual(validate(self.document), [])
+        for change in (
+            {"status": "available"},
+            {"repository": repository},
+            {"license": {"type": "pending", "provider": "gitsell"}},
+            {"license": {"type": "unknown"}},
+        ):
+            with self.subTest(change=change):
+                document = copy.deepcopy(self.document)
+                document["connectors"][0].update(change)
+                self.assertTrue(validate(document))
 
     def test_test_checkout_profiles(self):
         document = read_json(ROOT / "registry.json")
@@ -34,7 +56,6 @@ class RegistryTests(unittest.TestCase):
                 self.assertEqual(set(card["name"]), {"en", "ru"})
                 self.assertEqual(card["permissions"], [])
                 self.assertEqual(card["capabilities"], capabilities)
-                self.assertNotIn("repository", card)
 
     def test_fixtures(self):
         self.assertEqual(self.document["connectors"][0]["name"], {"en": "External author example"})

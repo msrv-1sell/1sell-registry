@@ -139,7 +139,7 @@
       "runtime": "1c",
       "scope": "tenant",
       "license": {
-        "type": "open-source"
+        "type": "pending"
       },
       "status": "preview"
     },
@@ -173,7 +173,8 @@
       "license": {
         "type": "open-source"
       },
-      "status": "preview"
+      "status": "preview",
+      "repository": "https://github.com/msrv-1sell/1sell-connector-template"
     },
     {
       "id": "connector.yookassa",
@@ -205,7 +206,8 @@
       "license": {
         "type": "open-source"
       },
-      "status": "preview"
+      "status": "preview",
+      "repository": "https://github.com/msrv-1sell/1sell-connector-yookassa"
     },
     {
       "id": "connector.cdek",
@@ -236,7 +238,8 @@
       "license": {
         "type": "open-source"
       },
-      "status": "preview"
+      "status": "preview",
+      "repository": "https://github.com/msrv-1sell/1sell-connector-cdek"
     }
   ]
 }

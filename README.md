@@ -27,7 +27,17 @@ Use the same epoch for repeated archives. The snapshot is suitable for local
 validation. Confirm the registry's own license before public distribution.
 The license entries in the catalog apply to the listed connectors.
 
-Profile versions are catalog metadata. `compatibility.core` is a range of Core
+Each card's `version` identifies the revision of the integration profile.
+The connector package or extension has its own release version. A card
+neither installs the package nor enables an integration.
+
+`license.type: pending` means the license is unconfirmed. Such cards require
+`status: preview` and must omit both `license.provider` and `repository`.
+`schema_version` remains 1 and existing v1 examples remain valid. Update the
+seller application's parser and any other strict readers to support `pending`
+before importing a snapshot containing it. Older readers reject the new value.
+
+`compatibility.core` is a range of Core
 HTTP API versions, with 0.1.37 as the current baseline. `connector_api` is
 version 1. `name.en` is required. Consumers use the requested translation when
 present and fall back to `en`. `preview` marks entries pending separate release and
@@ -59,7 +69,8 @@ a new stable ID. Keep `name.en` and add other translations as needed. Set
 country and language codes for the region you support, describe only
 implemented capabilities and declare each Core role the worker uses. If the
 worker processes jobs, the queue role must be `connector:<channel>`.
-Use `preview` pending acceptance.
+Remove the template's `repository` or replace it with a reviewed public URL
+for your connector. Use `preview` pending acceptance.
 
 Run `python validate.py /path/to/your/registry.json` against your local
 snapshot. Core credentials and any grants for reading the new channel are
@@ -70,6 +81,9 @@ the snapshot.
 
 1. Возьмите `connector.example` как пример карточки. Выберите свой стабильный
    `connector.<id>`, укажите издателя, фактические возможности и права.
+   Удалите ссылку на шаблон или укажите проверенный публичный репозиторий
+   своего коннектора. При неподтверждённой лицензии задайте `license.type`
+   равным `pending`, оставьте `preview` и исключите `license.provider` и `repository`.
 2. Запустите `python validate.py /path/to/registry.json`. Для новой карточки
    используйте `preview` до отдельной приёмки.
 3. Подключите воркер на SDK к Core. Оператор выдаёт ключ очереди для одного
