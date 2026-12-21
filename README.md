@@ -101,6 +101,7 @@ state or link for that product or region.
 
 | State | Action |
 | --- | --- |
+| `paid_listing` | Show “Paid connector · Terms and purchase on GitSell.ru” with the confirmed RU product card. |
 | `sales_closed` | Show the closed status and link to the public information card for its region. |
 | `unpublished` | Show preview information for the known version. |
 | `test_only` | Link to the public card and offer test profile management when Core and the current user allow it. |
@@ -109,10 +110,13 @@ state or link for that product or region.
 | `commercial_demo` | Offer a preview. Core decides whether the current shop can select the design. |
 | `standalone_demo` | Link to the separate demo. |
 
-Use the connector profile for compatibility, countries and permissions. Read
-configuration, licensing entitlements and storefront availability for the
-current shop from Core. Use GitSell to determine actual buying and download
-rights. This file is available in the registry checkout.
+`paid_listing` requires the confirmed GitSell.ru card for Ozon, Wildberries
+or Yandex Market. License activation for these packages is available for
+self-hosted 1sell installations. The dashboard loads this snapshot from its
+local files. The GitSell card gives the current availability, prices and
+purchase conditions. GitSell checks download rights. Use the connector profile
+for compatibility, countries and permissions, and read the current shop's
+configuration, entitlements and storefront availability from Core.
 
 ## Add an independent connector
 

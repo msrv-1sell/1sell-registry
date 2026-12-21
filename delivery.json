@@ -3,17 +3,17 @@
   "connectors": {
     "connector.ozon": {
       "package_version": "0.2.3",
-      "state": "sales_closed",
+      "state": "paid_listing",
       "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-ozon"}
     },
     "connector.wildberries": {
       "package_version": "0.2.3",
-      "state": "sales_closed",
+      "state": "paid_listing",
       "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-wildberries"}
     },
     "connector.yandex-market": {
       "package_version": "0.2.3",
-      "state": "sales_closed",
+      "state": "paid_listing",
       "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-yandex-market"}
     },
     "connector.1c": {

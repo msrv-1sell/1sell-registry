@@ -15,8 +15,13 @@ LISTING_URLS = {
     "tech": re.compile(r"https://gitsell\.tech/catalog/" + REPOSITORY_PATH + "/"),
 }
 CONNECTOR_STATES = {
-    "sales_closed": "commercial", "unpublished": "pending",
+    "paid_listing": "commercial", "sales_closed": "commercial", "unpublished": "pending",
     "public_source": "open-source", "test_only": "open-source",
+}
+PAID_CONNECTOR_LISTINGS = {
+    "connector.ozon": "https://gitsell.ru/msrv-1sell/1sell-connector-ozon",
+    "connector.wildberries": "https://gitsell.ru/msrv-1sell/1sell-connector-wildberries",
+    "connector.yandex-market": "https://gitsell.ru/msrv-1sell/1sell-connector-yandex-market",
 }
 STOREFRONT_STATES = {
     "builtin": ("template", "builtin"), "community": ("template", "community"),
@@ -96,7 +101,13 @@ def validate_delivery(document, registry, storefronts):
                 errors.append(f"{field}/state conflicts with its catalog profile")
             if collection == "storefronts" and version != card["version"]:
                 errors.append(f"{field}/version conflicts with its storefront version")
-            if "listings" in entry:
+            if collection == "connectors" and state == "paid_listing":
+                if card["license"].get("provider") != "gitsell":
+                    errors.append(f"{field}/state requires GitSell as the licensing provider")
+                card_url = PAID_CONNECTOR_LISTINGS.get(entry_id)
+                if card_url is None or entry.get("listings") != {"ru": card_url}:
+                    errors.append(f"{field}/listings must contain only the confirmed GitSell.ru card for this connector")
+            elif "listings" in entry:
                 listings = entry["listings"]
                 if (state in ("unpublished", "commercial_demo") or not isinstance(listings, dict) or not listings
                         or any(region not in LISTING_URLS or not isinstance(url, str)
