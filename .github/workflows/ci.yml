@@ -30,5 +30,9 @@ jobs:
           python validate_storefronts.py --card examples/atelier-paper/card.json
           python validate_storefronts.py --card examples/nordic-grid/card.json
           python -m unittest discover -s tests -p test_storefronts.py -v
+      - name: Check delivery catalog references and public card URLs
+        run: |
+          python validate.py --delivery
+          python -m unittest discover -s tests -p test_delivery.py -v
       - name: Verify the two source kits
         run: python -m unittest discover -s tests -p test_packages.py -v

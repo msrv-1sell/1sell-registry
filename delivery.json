@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "connectors": {
+    "connector.ozon": {
+      "package_version": "0.2.3",
+      "state": "sales_closed",
+      "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-ozon"}
+    },
+    "connector.wildberries": {
+      "package_version": "0.2.3",
+      "state": "sales_closed",
+      "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-wildberries"}
+    },
+    "connector.yandex-market": {
+      "package_version": "0.2.3",
+      "state": "sales_closed",
+      "listings": {"ru": "https://gitsell.ru/msrv-1sell/1sell-connector-yandex-market"}
+    },
+    "connector.1c": {
+      "package_version": "0.2.2",
+      "state": "unpublished"
+    },
+    "connector.example": {
+      "package_version": "0.1.1",
+      "state": "public_source",
+      "listings": {"tech": "https://gitsell.tech/catalog/msrv-1sell/1sell-connector-template/"}
+    },
+    "connector.yookassa": {
+      "package_version": "0.2.1",
+      "state": "test_only",
+      "listings": {"tech": "https://gitsell.tech/catalog/msrv-1sell/1sell-connector-yookassa/"}
+    },
+    "connector.cdek": {
+      "package_version": "0.2.1",
+      "state": "test_only",
+      "listings": {"tech": "https://gitsell.tech/catalog/msrv-1sell/1sell-connector-cdek/"}
+    }
+  },
+  "storefronts": {
+    "starter-basic": {"version": "1.0.0", "state": "builtin"},
+    "atelier-paper": {"version": "1.0.0", "state": "community"},
+    "studio-pro": {"version": "1.0.0", "state": "commercial_demo"},
+    "independent-demo": {
+      "version": "1.0.0",
+      "state": "standalone_demo",
+      "listings": {"tech": "https://gitsell.tech/catalog/msrv-1sell/1sell-storefront-independent-demo/"}
+    }
+  }
+}

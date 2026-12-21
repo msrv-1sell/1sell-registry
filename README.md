@@ -11,6 +11,7 @@ of each installation's operator.
 | --- | --- | --- |
 | Connectors | Seven preview profiles, compatible API ranges and permissions | `python validate.py` |
 | [Storefronts](https://github.com/msrv-1sell/1sell-registry/blob/main/STOREFRONTS.md) | Four cards, example presets and independent author instructions | `python validate_storefronts.py` |
+| [Delivery](delivery.json) | Package versions, delivery state and ordinary regional GitSell cards | `python validate.py --delivery` |
 
 ## Quick start
 
@@ -89,6 +90,29 @@ The offline validator checks its URL shape. A reviewer must confirm public
 visibility before including it. Keep credentials, private URLs, prices, and any
 unsupported claims outside the catalog. Commercial marketplace cards name
 GitSell as their licensing provider.
+
+## Delivery metadata in the seller dashboard
+
+Read `delivery.json` alongside the two catalogs from the same commit. Join
+connectors by `id` and storefronts by `id` and `version`. `package_version`
+is the connector artifact version. `listings` contains confirmed public
+repository card URLs keyed by region. A missing entry conveys no delivery
+state or link for that product or region.
+
+| State | Action |
+| --- | --- |
+| `sales_closed` | Show the closed status and link to the public information card for its region. |
+| `unpublished` | Show preview information for the known version. |
+| `test_only` | Link to the public card and offer test profile management when Core and the current user allow it. |
+| `public_source` | Link to the developer template. |
+| `builtin`, `community` | Offer a preview and follow Core's selection and authorization result. |
+| `commercial_demo` | Offer a preview. Core decides whether the current shop can select the design. |
+| `standalone_demo` | Link to the separate demo. |
+
+Use the connector profile for compatibility, countries and permissions. Read
+configuration, licensing entitlements and storefront availability for the
+current shop from Core. Use GitSell to determine actual buying and download
+rights. This file is available in the registry checkout.
 
 ## Add an independent connector
 
