@@ -2,12 +2,14 @@
 
 import argparse
 import base64
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import tempfile
+from time import sleep
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -32,6 +34,8 @@ SITES = {"tech": "https://gitsell.tech", "ru": "https://gitsell.ru"}
 PUBLIC_CARDS = {"tech": "/api/tech-repositories/", "ru": "/api/repositories/"}
 GITHUB = "https://api.github.com/repos/"
 RESPONSE_LIMIT = 1024 * 1024
+GITSELL_MAX_RETRY_DELAY = 86_400
+GITSELL_INLINE_RETRY_LIMIT = 3
 READ_ERRORS = (OSError, ValueError, KeyError, TypeError, RecursionError)
 
 
@@ -155,6 +159,47 @@ def registry_export(review):
     return get_json(f"{SITES[review['region']]}/api/storefronts/{review['repo_id']}/registry")
 
 
+def registry_retry_delay(headers):
+    # GitSell b7f518a emits a single delay in decimal seconds.
+    if headers is None:
+        return None
+    if hasattr(headers, "get_all"):
+        values = headers.get_all("Retry-After", [])
+    else:
+        values = [headers.get("Retry-After")]
+    raw = values[0] if len(values) == 1 else None
+    if not matches(re.compile(r"[1-9][0-9]{0,4}"), raw):
+        return None
+    seconds = int(raw)
+    return seconds if seconds <= GITSELL_MAX_RETRY_DELAY else None
+
+
+def registry_source(review):
+    source = {"region": review["region"], "repo_id": review["repo_id"]}
+    retry = True
+    while True:
+        try:
+            return registry_export(review), None
+        except HTTPError as exc:
+            if exc.code not in {404, 409, 503}:
+                raise
+            with exc:
+                if exc.code == 404:
+                    return None, {**source, "status": "not_shared"}
+                if exc.code == 409:
+                    return None, {**source, "status": "source_stale", "next": "supplier_confirmation_required"}
+                delay = registry_retry_delay(exc.headers)
+            report = {**source, "status": "source_unavailable", "next": "retry_later"}
+            if delay is None:
+                return None, report
+            if not retry or delay > GITSELL_INLINE_RETRY_LIMIT:
+                retry_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
+                return None, {**report, "retry_after_seconds": delay,
+                              "retry_at": retry_at.isoformat(timespec="microseconds").replace("+00:00", "Z")}
+            retry = False
+            sleep(delay)
+
+
 def reconcile(review, export, github, raw, catalog, snapshot, *, owner_export=None):
     verify_review(review)
     verify_export(review, export, owner_export)
@@ -212,15 +257,8 @@ def prepare_review(review_path, candidate_path=None, owner_export_path=None):
     verify_review(review)
     owner_export = decode_json(read_bounded(owner_export_path)) if owner_export_path is not None else None
     require("owner_id" not in review or owner_export is not None, "expected a private GitSell owner export")
-    try:
-        export = registry_export(review)
-    except HTTPError as exc:
-        if exc.code not in {404, 409}:
-            raise
-        report = {"status": "not_shared" if exc.code == 404 else "source_stale",
-                  "region": review["region"], "repo_id": review["repo_id"]}
-        if exc.code == 409:
-            report["next"] = "supplier_confirmation_required"
+    export, report = registry_source(review)
+    if report is not None:
         return report
     verify_export(review, export, owner_export)
     github, raw = github_manifest(review["github_full_name"], export["commit_sha"])
@@ -246,10 +284,10 @@ def prepare_batch(reviews, output):
             report = prepare_review(path, folder / SNAPSHOT.name)
         except (Rejected, InvalidManifest) as exc:
             report = {"status": "rejected", "reason": str(exc)}
-            failed += 1
         except READ_ERRORS:
             # Do not publish untrusted response bodies or private review fields in CI artifacts.
             report = {"status": "rejected"}
+        if report["status"] in {"rejected", "source_unavailable"}:
             failed += 1
         stage(folder / "report.json", canonical(report) + b"\n")
     return {"checked": len(files), "failed": failed}
@@ -291,6 +329,7 @@ def main(argv=None):
                       "catalog": "exact_pair" if matching_card else "catalog_review_required"}
         elif args.command == "prepare":
             report = prepare_review(args.review, args.candidate, args.owner_export)
+            status = int(report["status"] == "source_unavailable")
         else:
             report = prepare_batch(args.reviews, args.output)
             status = int(report["failed"] > 0)

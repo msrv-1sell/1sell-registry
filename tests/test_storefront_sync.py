@@ -1,7 +1,9 @@
 import base64
 import copy
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from datetime import datetime, timedelta, timezone
+from email.message import Message
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -37,6 +39,18 @@ class StorefrontSyncTests(unittest.TestCase):
         self.export["policy"] = {**self.policy, "verified": False}
         self.review.update(manifest_sha256=sync.digest(self.raw), id=self.policy["id"], version=self.policy["version"])
         self.export["manifest_sha256"] = self.review["manifest_sha256"]
+
+    @staticmethod
+    def unavailable(*delays):
+        class ErrorBody(BytesIO):
+            def read(self, *_):
+                raise AssertionError("The GitSell error body must not be read")
+
+        headers = Message()
+        for value in delays:
+            headers["Retry-After"] = value
+        url = "https://gitsell.tech/api/storefronts/42/registry"
+        return HTTPError(url, 503, "internal-diagnostic-must-not-leak", headers, ErrorBody(b"private-sample"))
 
     def test_exact_match_and_diff_are_nonmutating(self):
         old = copy.deepcopy(self.snapshot)
@@ -156,6 +170,75 @@ class StorefrontSyncTests(unittest.TestCase):
                     fetch.assert_called_once_with(url)
                 self.assertEqual(json.loads(printed.getvalue())["status"], expected)
                 self.assertFalse(out.exists())
+
+    def test_long_or_invalid_retry_after_leaves_a_safe_report_and_no_candidate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            review, out = (Path(tmp) / name for name in ("review.json", "candidate.json"))
+            review.write_bytes(sync.canonical(self.review))
+            args = ["prepare", "--review", str(review), "--candidate", str(out)]
+            for delays, expected in (((), None), (("3600",), 3600), (("86400",), 86400), (("86401",), None),
+                                     (("1", "1"), None), (("999999999999999999999",), None), (("0",), None),
+                                     (("Wed, 21 Oct 2015 07:28:00 GMT",), None), (("١",), None)):
+                error = self.unavailable(*delays)
+                printed = StringIO()
+                before = datetime.now(timezone.utc)
+                with self.subTest(delays=delays), patch.object(sync, "get_json", side_effect=error) as fetch, \
+                        patch.object(sync, "sleep") as pause, redirect_stdout(printed):
+                    self.assertEqual(sync.main(args), 1)
+                    fetch.assert_called_once_with("https://gitsell.tech/api/storefronts/42/registry")
+                    pause.assert_not_called()
+                    self.assertTrue(error.fp.closed)
+                    self.assertFalse(out.exists())
+                    report = json.loads(printed.getvalue())
+                    self.assertEqual(report["status"], "source_unavailable")
+                    self.assertEqual(report["next"], "retry_later")
+                    self.assertNotIn("internal-diagnostic-must-not-leak", printed.getvalue())
+                    if expected is None:
+                        self.assertNotIn("retry_at", report)
+                        self.assertNotIn("retry_after_seconds", report)
+                    else:
+                        self.assertEqual(report["retry_after_seconds"], expected)
+                        retry_at = datetime.fromisoformat(report["retry_at"])
+                        self.assertLessEqual(before + timedelta(seconds=expected), retry_at)
+                        self.assertLessEqual(retry_at, datetime.now(timezone.utc) + timedelta(seconds=expected))
+
+    def test_short_retry_requires_a_fresh_confirmed_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            review, out = (Path(tmp) / name for name in ("review.json", "candidate.json"))
+            review.write_bytes(sync.canonical(self.review))
+            mock_error = self.unavailable("2")
+            with patch.object(sync, "registry_export", side_effect=[mock_error, self.export]) as fetch, \
+                    patch.object(sync, "sleep") as pause, \
+                    patch.object(sync, "github_manifest", return_value=(self.github, self.raw)) as github:
+                report = sync.prepare_review(review, out)
+            self.assertEqual(report["status"], "unchanged")
+            self.assertEqual(out.read_bytes(), sync.SNAPSHOT.read_bytes())
+            self.assertEqual(fetch.call_count, 2)
+            pause.assert_called_once_with(2)
+            github.assert_called_once()
+
+    def test_failed_short_retry_fails_batch_and_preserves_independent_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reviews, out = (Path(tmp) / name for name in ("reviews", "reports"))
+            reviews.mkdir()
+            (reviews / "a.json").write_bytes(sync.canonical(self.review))
+            second = {**self.review, "region": "ru", "repo_id": 25}
+            (reviews / "b.json").write_bytes(sync.canonical(second))
+            second_export = {**self.export, "region": "ru", "repo_id": 25}
+            recorded = StringIO()
+            with patch.object(sync, "registry_export", side_effect=[
+                self.unavailable("1"), self.unavailable("3"), second_export,
+            ]) as fetch, patch.object(sync, "sleep") as pause, \
+                    patch.object(sync, "github_manifest", return_value=(self.github, self.raw)) as github, \
+                    redirect_stdout(recorded):
+                self.assertEqual(sync.main(["batch", "--reviews", str(reviews), "--output", str(out)]), 1)
+            self.assertEqual(json.loads(recorded.getvalue()), {"checked": 2, "failed": 1})
+            self.assertEqual(fetch.call_count, 3)
+            pause.assert_called_once_with(1)
+            github.assert_called_once()
+            self.assertEqual(read_json(out / "a" / "report.json")["retry_after_seconds"], 3)
+            self.assertEqual(sorted(path.name for path in (out / "a").iterdir()), ["report.json"])
+            self.assertEqual((out / "b" / "storefront-policies.json").read_bytes(), sync.SNAPSHOT.read_bytes())
 
     def test_batch_isolates_two_public_sources_and_keeps_stale_source_without_candidate(self):
         atelier = {key: value for key, value in self.snapshot["items"][1].items() if key != "verified"}

@@ -29,6 +29,8 @@ python -B sync_storefront_policy.py prepare --review reviews/forma-tech.json \
 
 Workflow `Reconcile confirmed storefront policies` ежедневно и по ручному запуску проверяет все записи из `reviews/*.json`. По каждому источнику он сохраняет отдельный отчёт и при наличии отдельный кандидат. Закрытые экспорты в этот workflow не передаются. Встроенный токен с правом чтения используется только для запросов к публичному GitHub API. Запрос публичного GitSell не получает токена. Тот же запуск локально доступен как `python -B sync_storefront_policy.py batch --reviews reviews --output "$work/public"`.
 
+Ответ GitSell 503 даёт временный статус `source_unavailable` и ненулевой код для незавершённой сверки. Для этого источника сохраняется только отчёт. При одном корректном `Retry-After` от 1 до 86400 секунд отчёт указывает `retry_after_seconds` и ближайшее время `retry_at` в UTC. Для задержки до трёх секунд включительно выполняется один повтор. Более длительное ожидание остаётся для следующего запуска. Повторный 503 сохраняет только новую подсказку сервера. Тело ошибки не читается. Даже после успешного повтора команда сверяет все данные по обычным правилам.
+
 ## Publisher and agent workflow
 
 Put the UTF-8 `1sell.storefront.json` at the repository root and validate it with the command above. Keep the exact application ID and version. GitSell accepts its declaration ID format. Core matches reviewed catalog versions separately.
