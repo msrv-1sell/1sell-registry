@@ -1,0 +1,180 @@
+import base64
+import copy
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import sync_storefront_policy as sync
+from validate_storefronts import read_json
+
+
+class StorefrontSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = read_json(sync.CATALOG)
+        self.snapshot = read_json(sync.SNAPSHOT)
+        old = next(row for row in self.snapshot["items"] if row["id"] == "independent-demo")
+        self.policy = {field: value for field, value in old.items() if field != "verified"}
+        self.raw = sync.canonical({"schema_version": 1, **self.policy})
+        source = dict(region="tech", repo_id=42, github_repository_id=6, github_owner_id=8, github_owner_login="fixture-shop",
+                      github_full_name="fixture-shop/forma", commit_sha="a" * 40, manifest_sha256=sync.digest(self.raw))
+        self.review = {**source, "schema": sync.REVIEW_SCHEMA,
+                       "id": "independent-demo", "version": "1.0.0", "compatibility": "appearance-v1"}
+        self.export = {**source, "schema": sync.EXPORT_SCHEMA, "purpose": "storefronts", "policy": {**self.policy, "verified": False}}
+        self.github = {"repository_id": 6, "owner_id": 8, "owner_login": "fixture-shop"}
+
+    def reconcile(self):
+        return sync.reconcile(self.review, self.export, self.github, self.raw, self.catalog, self.snapshot)
+
+    def change_policy(self, **fields):
+        self.policy = {**self.policy, **fields}
+        self.raw = sync.canonical({"schema_version": 1, **self.policy})
+        self.export["policy"] = {**self.policy, "verified": False}
+        self.review.update(manifest_sha256=sync.digest(self.raw), id=self.policy["id"], version=self.policy["version"])
+        self.export["manifest_sha256"] = self.review["manifest_sha256"]
+
+    def test_exact_match_and_diff_are_nonmutating(self):
+        old = copy.deepcopy(self.snapshot)
+        report, candidate = self.reconcile()
+        self.assertEqual(report["status"], "unchanged")
+        self.assertEqual(candidate, old)
+        self.change_policy(retention={"ru": "Срок неизвестен.", "en": "Retention is unknown."})
+        report, candidate = self.reconcile()
+        self.assertEqual(report["changed_fields"], ["retention"])
+        self.assertEqual(report["core_admission"], "separate_review_required")
+        self.assertEqual(self.snapshot, old)
+        self.assertEqual(candidate["items"][:-1], old["items"][:-1])
+
+    def test_rejects_source_owner_repository_and_conflicting_publication(self):
+        for field in sync.IDENTITY_FIELDS:
+            previous = self.export[field]
+            self.export[field] = "foreign" if isinstance(previous, str) else 99
+            with self.subTest(field=field), self.assertRaisesRegex(sync.Rejected, "independent review"):
+                self.reconcile()
+            self.export[field] = previous
+        self.github["owner_id"] = 99
+        with self.assertRaisesRegex(sync.Rejected, "repository or author"):
+            self.reconcile()
+        self.github["owner_id"] = 8
+        self.export["policy"]["retention"] = {"ru": "Изменено.", "en": "Changed."}
+        with self.assertRaisesRegex(sync.Rejected, "differs from the manifest in: retention"):
+            self.reconcile()
+        self.export["policy"]["retention"] = self.policy["retention"]
+        self.export["policy"]["self_hosted"] = 1
+        with self.assertRaisesRegex(sync.Rejected, "self_hosted"):
+            self.reconcile()
+
+    def test_old_non_catalog_and_builtin_ids_do_not_replace_current_policy(self):
+        for storefront, release in (("independent-demo", "0.9.0"), ("1sell-storefront", "0.1.0"),
+                                   ("unlisted-storefront", "1.0.0")):
+            with self.subTest(storefront=storefront, release=release):
+                self.change_policy(id=storefront, version=release)
+                report, candidate = self.reconcile()
+                self.assertEqual(report["status"], "catalog_review_required")
+                self.assertIsNone(candidate)
+        self.change_policy(id="starter-basic", version="1.0.0")
+        with self.assertRaisesRegex(sync.Rejected, "incompatible with the catalog"):
+            self.reconcile()
+        self.change_policy(id="independent-demo", version="1.0.0")
+        self.review["compatibility"] = "incompatible-v2"
+        with self.assertRaisesRegex(sync.Rejected, "incompatible with the catalog"):
+            self.reconcile()
+
+    def test_new_release_gets_review_report_even_when_its_catalog_pair_exists(self):
+        reviewed = self.review.copy()
+        self.change_policy(version="1.1.0")
+        self.catalog["items"][-1] = {**self.catalog["items"][-1], "version": "1.1.0"}
+        self.review = reviewed.copy()
+        report, candidate = self.reconcile()
+        self.assertEqual((report["status"], report["previous_version"], report["version"]),
+                         ("release_review_required", "1.0.0", "1.1.0"))
+        self.assertIsNone(candidate)
+        self.change_policy(id="foreign")
+        self.review = reviewed
+        with self.assertRaisesRegex(sync.Rejected, "publisher ID differs"):
+            self.reconcile()
+
+    def test_distinguishes_private_gitsell_owner_from_public_github_author(self):
+        self.review["owner_id"] = 11
+        with self.assertRaisesRegex(sync.Rejected, "private GitSell owner export"):
+            self.reconcile()
+        private = {**self.export, "owner_id": 8}
+        with self.assertRaisesRegex(sync.Rejected, "private GitSell owner"):
+            sync.reconcile(self.review, self.export, self.github, self.raw, self.catalog, self.snapshot,
+                           owner_export=private)
+        private["owner_id"] = 11
+        summary, _ = sync.reconcile(self.review, self.export, self.github, self.raw, self.catalog, self.snapshot,
+                                    owner_export=private)
+        self.assertEqual(summary["status"], "unchanged")
+
+    def test_badge_does_not_transfer_from_gitsell(self):
+        self.export["policy"]["verified"] = True
+        report, candidate = self.reconcile()
+        self.assertTrue(report["gitsell_verified"])
+        self.assertFalse(report["registry_verified"])
+        self.assertFalse(candidate["items"][-1]["verified"])
+
+    def test_rejected_import_and_existing_output_leave_files_unchanged(self):
+        bundled = sync.SNAPSHOT.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            review, out = (Path(tmp) / name for name in ("review.json", "candidate.json"))
+            review.write_bytes(sync.canonical(self.review))
+            args = ["prepare", "--review", str(review), "--candidate", str(out)]
+            self.export["policy"]["id"] = "foreign"
+            with patch.object(sync, "github_manifest", return_value=(self.github, self.raw)), \
+                    patch.object(sync, "registry_export", return_value=self.export), redirect_stderr(StringIO()):
+                with self.assertRaises(SystemExit) as exc:
+                    sync.main(args)
+                self.assertEqual(exc.exception.code, 1)
+                self.assertFalse(out.exists())
+                self.export["policy"]["id"] = "independent-demo"
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(sync.main(args), 0)
+                self.assertEqual(out.read_bytes(), bundled)
+                out.write_bytes(b"existing file")
+                with self.assertRaises(SystemExit):
+                    sync.main(args)
+                self.assertEqual(out.read_bytes(), b"existing file")
+        self.assertEqual(sync.SNAPSHOT.read_bytes(), bundled)
+
+    def test_registry_unshared_or_stale_never_fetches_github_or_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            review = Path(tmp) / "review.json"
+            out = Path(tmp) / "candidate.json"
+            review.write_bytes(sync.canonical(self.review))
+            url = "https://gitsell.tech/api/storefronts/42/registry"
+            for status, expected in ((404, "not_shared"), (409, "source_stale")):
+                error = HTTPError(url, status, "synthetic", {}, None)
+                printed = StringIO()
+                with patch.object(sync, "get_json", side_effect=error) as fetch, redirect_stdout(printed):
+                    self.assertEqual(sync.main(["prepare", "--review", str(review), "--candidate", str(out)]), 0)
+                    fetch.assert_called_once_with(url)
+                self.assertEqual(json.loads(printed.getvalue())["status"], expected)
+                self.assertFalse(out.exists())
+
+    def test_github_reads_only_a_named_regular_blob_of_the_pinned_root(self):
+        commit, tree, blob = "a" * 40, "b" * 40, "c" * 40
+        repo = self.review["github_full_name"]
+        entry = {"path": sync.MANIFEST_NAME, "type": "blob", "mode": "100644", "sha": blob, "size": len(self.raw)}
+        responses = [
+            {"id": 6, "owner": {"id": 8, "login": "fixture-shop"}, "private": False, "full_name": repo},
+            {"sha": commit, "tree": {"sha": tree}},
+            {"sha": tree, "truncated": False, "tree": [entry]},
+            {"sha": blob, "encoding": "base64", "size": len(self.raw),
+             "content": base64.encodebytes(self.raw).decode("ascii")},
+        ]
+        with patch.object(sync, "get_json", side_effect=responses) as fetch:
+            self.assertEqual(sync.github_manifest(repo, commit), (self.github, self.raw))
+            self.assertEqual([call.args[0] for call in fetch.call_args_list], [
+                sync.GITHUB + repo, f"{sync.GITHUB}{repo}/git/commits/{commit}",
+                f"{sync.GITHUB}{repo}/git/trees/{tree}", f"{sync.GITHUB}{repo}/git/blobs/{blob}",
+            ])
+        entry["mode"] = "120000"
+        with patch.object(sync, "get_json", side_effect=responses) as fetch:
+            with self.assertRaisesRegex(sync.Rejected, "regular file"):
+                sync.github_manifest(repo, commit)
+            self.assertEqual(fetch.call_count, 3)

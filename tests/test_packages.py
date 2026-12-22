@@ -24,6 +24,9 @@ KITS = {
         "STOREFRONT-POLICIES.md", "storefront-policies.json", "storefront-policies.schema.json",
         "validate_storefront_policies.py", "examples/external-storefront/policy.json",
         "tests/test_storefront_policies.py",
+        "STOREFRONT-MANIFEST.md", "storefront-manifest.schema.json", "validate_storefront_manifest.py",
+        "sync_storefront_policy.py", "reviews/forma-tech.json", "examples/external-storefront/1sell.storefront.json",
+        "tests/test_storefront_manifest.py", "tests/test_storefront_sync.py",
     },
 }
 

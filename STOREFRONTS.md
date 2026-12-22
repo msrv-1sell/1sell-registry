@@ -3,6 +3,7 @@
 [English](#independent-author-guide) · [MIT](LICENSE) · [License scope / Границы лицензии](NOTICE.md)
 
 Последствия смены витрины, окончания доступа и доступные способы выгрузки описаны в отдельном [снимке политик витрин](STOREFRONT-POLICIES.md).
+Для импорта декларации из GitHub используйте [манифест поставщика](STOREFRONT-MANIFEST.md).
 
 ## Локальная поставка
 

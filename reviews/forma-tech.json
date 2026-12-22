@@ -1,0 +1,14 @@
+{
+  "schema": "1sell.storefront-import-review.v1",
+  "region": "tech",
+  "repo_id": 8,
+  "github_repository_id": 1497565929,
+  "github_full_name": "msrv-1sell/1sell-storefront-independent-demo",
+  "github_owner_id": 369340032,
+  "github_owner_login": "msrv-1sell",
+  "commit_sha": "a28850636e320e998ae4ee11eb238c2193c91c9d",
+  "manifest_sha256": "db011ec023364cee1a2fbeebe9350e6477453e07cfc6c47cfce4b50faf0c209e",
+  "id": "independent-demo",
+  "version": "1.0.0",
+  "compatibility": "appearance-v1"
+}

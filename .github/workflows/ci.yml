@@ -39,5 +39,10 @@ jobs:
           python validate_storefront_policies.py
           python validate_storefront_policies.py --submission example-external 1.0.0 examples/external-storefront/policy.json
           python -m unittest discover -s tests -p test_storefront_policies.py -v
+      - name: Check publisher manifests and registry reconciliation
+        run: |
+          python validate_storefront_manifest.py examples/external-storefront/1sell.storefront.json
+          python -m unittest discover -s tests -p test_storefront_manifest.py -v
+          python -m unittest discover -s tests -p test_storefront_sync.py -v
       - name: Verify the two source kits
         run: python -m unittest discover -s tests -p test_packages.py -v

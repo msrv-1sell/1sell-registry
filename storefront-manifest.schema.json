@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "1sell storefront publisher manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "version", "saas", "self_hosted", "ai_ready", "storage",
+    "additional_data", "on_switch", "on_expiry", "retention", "export_instructions"
+  ],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$(?![\\s\\S])"},
+    "version": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$(?![\\s\\S])"
+    },
+    "saas": {"type": "boolean"},
+    "self_hosted": {"type": "boolean"},
+    "ai_ready": {"type": "boolean"},
+    "storage": {"enum": ["core_only", "external", "unknown"]},
+    "additional_data": {"$ref": "#/$defs/translations"},
+    "on_switch": {"$ref": "#/$defs/translations"},
+    "on_expiry": {"$ref": "#/$defs/translations"},
+    "retention": {"$ref": "#/$defs/translations"},
+    "export_instructions": {"$ref": "#/$defs/translations"}
+  },
+  "$defs": {
+    "translations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ru", "en"],
+      "properties": {
+        "ru": {"$ref": "#/$defs/text"},
+        "en": {"$ref": "#/$defs/text"}
+      }
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200,
+      "pattern": "^\\S(?:.*\\S)?$(?![\\s\\S])",
+      "not": {"pattern": "[<>@{}\\[\\]():;/=\\\\#%\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]"}
+    }
+  }
+}

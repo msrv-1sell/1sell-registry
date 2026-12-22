@@ -1,0 +1,36 @@
+name: Reconcile confirmed storefront policies
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - name: Reconcile the reviewed Forma card
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/storefront-review"
+          python sync_storefront_policy.py prepare \
+            --review reviews/forma-tech.json \
+            --candidate "$RUNNER_TEMP/storefront-review/storefront-policies.json" \
+            | tee "$RUNNER_TEMP/storefront-review/report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forma-policy-review
+          path: ${{ runner.temp }}/storefront-review/
+          retention-days: 7

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "example-external",
+  "version": "1.0.0",
+  "saas": true,
+  "self_hosted": false,
+  "ai_ready": false,
+  "storage": "external",
+  "additional_data": {
+    "ru": "Пример декларации. Поставщик хранит ручные подборки в отдельном сервисе. Товары и заказы остаются в Core.",
+    "en": "Example declaration. The provider holds curated collections in a separate service. Products and orders stay in Core."
+  },
+  "on_switch": {
+    "ru": "Новая витрина показывает каталог Core. Подборки внешнего сервиса могут перестать показываться.",
+    "en": "The new storefront shows the Core catalog. Collections from the external service may stop appearing."
+  },
+  "on_expiry": {
+    "ru": "После окончания доступа подборки внешнего сервиса перестают показываться. Дальнейший доступ к файлам неизвестен.",
+    "en": "Collections from the external service stop appearing when access ends. Continued access to the files is unknown."
+  },
+  "retention": {
+    "ru": "Файлами управляет поставщик. Кто и когда может удалить подборки, неизвестно.",
+    "en": "The provider manages the files. Who may delete the collections and when is unknown."
+  },
+  "export_instructions": {
+    "ru": "Способ выгрузки не подтверждён. Уточните его у поставщика до смены или окончания доступа.",
+    "en": "An export method has not been confirmed. Ask the provider before switching or before access ends."
+  }
+}
