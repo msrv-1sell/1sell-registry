@@ -3,6 +3,7 @@ import copy
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -221,3 +222,28 @@ class StorefrontSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(sync.Rejected, "regular file"):
                 sync.github_manifest(repo, commit)
             self.assertEqual(fetch.call_count, 3)
+
+    def test_batch_github_credential_is_never_sent_to_gitsell(self):
+        requests = []
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                pass
+
+            def read(self, _limit):
+                return b"{}"
+
+        class Opener:
+            def open(self, request, timeout):
+                requests.append(request)
+                return Response()
+
+        with patch.dict(os.environ, {"ONESELL_REGISTRY_GITHUB_TOKEN": "synthetic-only"}), \
+                patch.object(sync, "build_opener", return_value=Opener()):
+            sync.get_json(sync.GITHUB + self.review["github_full_name"])
+            sync.registry_export(self.review)
+        self.assertEqual(requests[0].get_header("Authorization"), "Bearer synthetic-only")
+        self.assertIsNone(requests[1].get_header("Authorization"))

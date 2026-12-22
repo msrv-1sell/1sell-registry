@@ -70,8 +70,10 @@ def canonical(value):
 
 
 def get_json(url):
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "1sell-storefront-registry",
-                                    "Cache-Control": "no-cache"})
+    headers = {"Accept": "application/json", "User-Agent": "1sell-storefront-registry", "Cache-Control": "no-cache"}
+    if url.startswith(GITHUB) and (token := os.getenv("ONESELL_REGISTRY_GITHUB_TOKEN")):
+        headers["Authorization"] = "Bearer " + token
+    request = Request(url, headers=headers)
     with build_opener(NoRedirect()).open(request, timeout=12) as response:
         raw = response.read(RESPONSE_LIMIT + 1)
     require(len(raw) <= RESPONSE_LIMIT, "source response is too large")
