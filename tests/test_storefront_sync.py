@@ -156,6 +156,49 @@ class StorefrontSyncTests(unittest.TestCase):
                 self.assertEqual(json.loads(printed.getvalue())["status"], expected)
                 self.assertFalse(out.exists())
 
+    def test_batch_isolates_two_public_sources_and_keeps_stale_source_without_candidate(self):
+        atelier = {key: value for key, value in self.snapshot["items"][1].items() if key != "verified"}
+        atelier["retention"] = {"ru": "Неизвестно.", "en": "Unknown."}
+        second_raw = sync.canonical({"schema_version": 1, **atelier})
+        second_review = {**self.review, "region": "ru", "repo_id": 25, "github_full_name": "fixture-shop/atelier",
+                         "github_repository_id": 7, "manifest_sha256": sync.digest(second_raw), "id": "atelier-paper"}
+        second_export = {key: second_review[key] for key in sync.SOURCE_FIELDS}
+        second_export.update(schema=sync.EXPORT_SCHEMA, purpose="storefronts", policy={**atelier, "verified": False})
+        second_github = {**self.github, "repository_id": 7}
+        first_url = "https://gitsell.tech/api/storefronts/42/registry"
+        second_url = "https://gitsell.ru/api/storefronts/25/registry"
+        with tempfile.TemporaryDirectory() as tmp:
+            reviews, output = Path(tmp) / "reviews", Path(tmp) / "report"
+            reviews.mkdir()
+            (reviews / "first-tech.json").write_bytes(sync.canonical(self.review))
+            (reviews / "second-ru.json").write_bytes(sync.canonical(second_review))
+            stale = HTTPError(second_url, 409, "synthetic", {}, None)
+            with patch.object(sync, "get_json", side_effect=[self.export, stale]) as fetch, \
+                    patch.object(sync, "github_manifest", return_value=(self.github, self.raw)) as github:
+                self.assertEqual(sync.prepare_batch(reviews, output), {"checked": 2, "failed": 0})
+                self.assertEqual([call.args[0] for call in fetch.call_args_list], [first_url, second_url])
+                github.assert_called_once_with(self.review["github_full_name"], self.review["commit_sha"])
+            first, second = output / "first-tech", output / "second-ru"
+            self.assertEqual(read_json(first / "report.json")["status"], "unchanged")
+            self.assertEqual((first / "storefront-policies.json").read_bytes(), sync.SNAPSHOT.read_bytes())
+            self.assertEqual(read_json(second / "report.json")["next"], "supplier_confirmation_required")
+            self.assertEqual(list(second.iterdir()), [second / "report.json"])
+            passing = Path(tmp) / "both"
+            with patch.object(sync, "get_json", side_effect=[self.export, second_export]), \
+                    patch.object(sync, "github_manifest", side_effect=[(self.github, self.raw), (second_github, second_raw)]):
+                self.assertEqual(sync.prepare_batch(reviews, passing), {"checked": 2, "failed": 0})
+            candidate = read_json(passing / "second-ru" / "storefront-policies.json")
+            self.assertEqual(candidate["items"][1]["retention"], atelier["retention"])
+            self.assertEqual(candidate["items"][-1], self.snapshot["items"][-1])
+
+    def test_unknown_data_is_not_treated_as_a_storage_or_retention_guarantee(self):
+        self.change_policy(storage="unknown", retention={"ru": "Неизвестно.", "en": "Unknown."})
+        report, candidate = self.reconcile()
+        self.assertEqual(report["changed_fields"], ["retention", "storage"])
+        policy = next(item for item in candidate["items"] if item["id"] == "independent-demo")
+        self.assertEqual(policy["storage"], "unknown")
+        self.assertEqual(policy["retention"], {"ru": "Неизвестно.", "en": "Unknown."})
+
     def test_github_reads_only_a_named_regular_blob_of_the_pinned_root(self):
         commit, tree, blob = "a" * 40, "b" * 40, "c" * 40
         repo = self.review["github_full_name"]

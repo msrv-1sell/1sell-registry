@@ -32,6 +32,7 @@ SITES = {"tech": "https://gitsell.tech", "ru": "https://gitsell.ru"}
 PUBLIC_CARDS = {"tech": "/api/tech-repositories/", "ru": "/api/repositories/"}
 GITHUB = "https://api.github.com/repos/"
 RESPONSE_LIMIT = 1024 * 1024
+READ_ERRORS = (OSError, ValueError, KeyError, TypeError, RecursionError)
 
 
 class Rejected(ValueError):
@@ -204,6 +205,54 @@ def stage(path, raw):
         os.link(staged.name, path, follow_symlinks=False)
 
 
+def prepare_review(review_path, candidate_path=None, owner_export_path=None):
+    review = decode_json(read_bounded(review_path))
+    verify_review(review)
+    owner_export = decode_json(read_bounded(owner_export_path)) if owner_export_path is not None else None
+    require("owner_id" not in review or owner_export is not None, "expected a private GitSell owner export")
+    try:
+        export = registry_export(review)
+    except HTTPError as exc:
+        if exc.code not in {404, 409}:
+            raise
+        report = {"status": "not_shared" if exc.code == 404 else "source_stale",
+                  "region": review["region"], "repo_id": review["repo_id"]}
+        if exc.code == 409:
+            report["next"] = "supplier_confirmation_required"
+        return report
+    verify_export(review, export, owner_export)
+    github, raw = github_manifest(review["github_full_name"], export["commit_sha"])
+    snapshot_raw = read_bounded(SNAPSHOT, RESPONSE_LIMIT)
+    report, candidate = reconcile(review, export, github, raw, decode_json(read_bounded(CATALOG, RESPONSE_LIMIT)),
+                                  decode_json(snapshot_raw), owner_export=owner_export)
+    if candidate is not None and candidate_path is not None:
+        data = (json.dumps(candidate, ensure_ascii=False, indent=2) + "\n").encode()
+        stage(candidate_path, snapshot_raw if report["status"] == "unchanged" else data)
+    return report
+
+
+def prepare_batch(reviews, output):
+    files = sorted(reviews.glob("*.json"))
+    require(files, "no public review records found")
+    require(all(path.stem not in {"", ".", ".."} for path in files), "invalid public review filename")
+    output.mkdir(mode=0o700)
+    failed = 0
+    for path in files:
+        folder = output / path.stem
+        folder.mkdir(mode=0o700)
+        try:
+            report = prepare_review(path, folder / SNAPSHOT.name)
+        except (Rejected, InvalidManifest) as exc:
+            report = {"status": "rejected", "reason": str(exc)}
+            failed += 1
+        except READ_ERRORS:
+            # Do not publish untrusted response bodies or private review fields in CI artifacts.
+            report = {"status": "rejected"}
+            failed += 1
+        stage(folder / "report.json", canonical(report) + b"\n")
+    return {"checked": len(files), "failed": failed}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -215,7 +264,11 @@ def main(argv=None):
     prepare.add_argument("--review", type=Path, required=True)
     prepare.add_argument("--owner-export", type=Path)
     prepare.add_argument("--candidate", type=Path)
+    batch = commands.add_parser("batch", help="reconcile each reviewed public source into a separate directory")
+    batch.add_argument("--reviews", type=Path, required=True)
+    batch.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    status = 0
     try:
         if args.command == "compare":
             github, raw = github_manifest(args.github_full_name, args.commit_sha)
@@ -234,32 +287,17 @@ def main(argv=None):
                       "id": policy["id"], "version": policy["version"], "github_repository_id": github["repository_id"],
                       "manifest_sha256": digest(raw),
                       "catalog": "exact_pair" if matching_card else "catalog_review_required"}
+        elif args.command == "prepare":
+            report = prepare_review(args.review, args.candidate, args.owner_export)
         else:
-            review = decode_json(read_bounded(args.review))
-            verify_review(review)
-            try:
-                export = registry_export(review)
-            except HTTPError as exc:
-                if exc.code not in {404, 409}:
-                    raise
-                print(json.dumps({"status": "not_shared" if exc.code == 404 else "source_stale",
-                                  "region": review["region"], "repo_id": review["repo_id"]}, sort_keys=True))
-                return 0
-            owner_export = decode_json(read_bounded(args.owner_export)) if args.owner_export is not None else None
-            verify_export(review, export, owner_export)
-            github, raw = github_manifest(review["github_full_name"], export["commit_sha"])
-            snapshot_raw = read_bounded(SNAPSHOT, RESPONSE_LIMIT)
-            report, candidate = reconcile(review, export, github, raw, decode_json(read_bounded(CATALOG, RESPONSE_LIMIT)),
-                                          decode_json(snapshot_raw), owner_export=owner_export)
-            if candidate is not None and args.candidate is not None:
-                data = (json.dumps(candidate, ensure_ascii=False, indent=2) + "\n").encode()
-                stage(args.candidate, snapshot_raw if report["status"] == "unchanged" else data)
+            report = prepare_batch(args.reviews, args.output)
+            status = int(report["failed"] > 0)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     except (Rejected, InvalidManifest) as exc:
         parser.exit(1, str(exc) + "\n")
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+    except READ_ERRORS:
         parser.exit(1, "Cannot read the storefront evidence or write a new candidate.\n")
-    return 0
+    return status
 
 
 if __name__ == "__main__":
