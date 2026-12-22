@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "example-external",
+      "version": "1.0.0",
+      "saas": true,
+      "self_hosted": false,
+      "ai_ready": false,
+      "verified": false,
+      "storage": "external",
+      "additional_data": {
+        "ru": "Пример декларации. Поставщик хранит ручные подборки в отдельном сервисе. Товары, остатки и заказы остаются в Core.",
+        "en": "Example declaration. The provider holds curated collections in a separate service. Products, stock and orders remain in Core."
+      },
+      "on_switch": {
+        "ru": "В основном магазине появится новое оформление. Подборки внешнего сервиса могут перестать показываться. Автоматический перенос подборок не предусмотрен.",
+        "en": "The main store shows the new appearance. Collections from the external service may stop appearing. Collections have no automatic transfer."
+      },
+      "on_expiry": {
+        "ru": "После окончания доступа подборки внешнего сервиса могут перестать показываться. Дальнейший доступ к данным поставщик не подтвердил.",
+        "en": "Collections from the external service may stop appearing when access ends. The provider has not confirmed continued access to that data."
+      },
+      "retention": {
+        "ru": "За подборки отвечает поставщик. Кто именно может их удалить и в какой срок, пока неизвестно.",
+        "en": "The provider is responsible for collections. The person authorized to delete them and the schedule are currently unknown."
+      },
+      "export_instructions": {
+        "ru": "Способ выгрузки не подтверждён. До смены или окончания подписки уточните его у поставщика. Перенос подборок не гарантирован.",
+        "en": "An export method has not been confirmed. Ask the provider before switching or before the subscription ends. Collection transfer is not guaranteed."
+      }
+    }
+  ]
+}

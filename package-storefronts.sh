@@ -5,9 +5,11 @@ set -o noclobber
 output="${1:?pass a new source archive path}"
 project="$(cd "$(dirname "$0")" && pwd)"
 python="${PYTHON:-python3}"
-files=(LICENSE NOTICE.md STOREFRONTS.md package-storefronts.sh requirements.txt storefronts.json storefronts.schema.json
-       validate_storefronts.py examples/atelier-paper/card.json examples/nordic-grid/card.json
-       tests/test_storefronts.py)
+files=(LICENSE NOTICE.md STOREFRONTS.md STOREFRONT-POLICIES.md package-storefronts.sh requirements.txt
+       storefronts.json storefronts.schema.json storefront-policies.json storefront-policies.schema.json
+       validate_storefronts.py validate_storefront_policies.py
+       examples/atelier-paper/card.json examples/nordic-grid/card.json examples/external-storefront/policy.json
+       tests/test_storefronts.py tests/test_storefront_policies.py)
 for name in "${files[@]}"; do
   [[ -f "$project/$name" && -s "$project/$name" ]] || exit 1
   while [[ "$name" != "." ]]; do
@@ -20,5 +22,8 @@ done
 "$python" -B "$project/validate_storefronts.py"
 "$python" -B "$project/validate_storefronts.py" --card "$project/examples/atelier-paper/card.json"
 "$python" -B "$project/validate_storefronts.py" --card "$project/examples/nordic-grid/card.json"
+"$python" -B "$project/validate_storefront_policies.py"
+"$python" -B "$project/validate_storefront_policies.py" --submission example-external 1.0.0 \
+  "$project/examples/external-storefront/policy.json"
 tar --format=gnu --mtime="@${SOURCE_DATE_EPOCH:-0}" --owner=0 --group=0 --numeric-owner \
   --mode=0644 -C "$project" -cf - -- "${files[@]}" | gzip -n > "$output"

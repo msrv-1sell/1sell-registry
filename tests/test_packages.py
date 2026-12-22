@@ -21,6 +21,9 @@ KITS = {
     "package-storefronts.sh": {
         "STOREFRONTS.md", "storefronts.json", "storefronts.schema.json", "validate_storefronts.py",
         "examples/atelier-paper/card.json", "examples/nordic-grid/card.json", "tests/test_storefronts.py",
+        "STOREFRONT-POLICIES.md", "storefront-policies.json", "storefront-policies.schema.json",
+        "validate_storefront_policies.py", "examples/external-storefront/policy.json",
+        "tests/test_storefront_policies.py",
     },
 }
 

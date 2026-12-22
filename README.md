@@ -11,6 +11,7 @@ of each installation's operator.
 | --- | --- | --- |
 | Connectors | Seven preview profiles, compatible API ranges and permissions | `python validate.py` |
 | [Storefronts](https://github.com/msrv-1sell/1sell-registry/blob/main/STOREFRONTS.md) | Four cards, example presets and independent author instructions | `python validate_storefronts.py` |
+| [Storefront policies](https://github.com/msrv-1sell/1sell-registry/blob/main/STOREFRONT-POLICIES.md) | Versioned notices on data, switching, expiry and export | `python validate_storefront_policies.py` |
 | [Delivery](delivery.json) | Package versions, delivery state and ordinary regional GitSell cards | `python validate.py --delivery` |
 
 ## Quick start

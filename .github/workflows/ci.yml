@@ -34,5 +34,10 @@ jobs:
         run: |
           python validate.py --delivery
           python -m unittest discover -s tests -p test_delivery.py -v
+      - name: Check storefront lifecycle policies
+        run: |
+          python validate_storefront_policies.py
+          python validate_storefront_policies.py --submission example-external 1.0.0 examples/external-storefront/policy.json
+          python -m unittest discover -s tests -p test_storefront_policies.py -v
       - name: Verify the two source kits
         run: python -m unittest discover -s tests -p test_packages.py -v
